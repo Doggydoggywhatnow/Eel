@@ -48,7 +48,8 @@ you're here, do that thing, turn the computer off, then go see someone.
    wait until tomorrow.
 6. **Turn off.** Eel asks who you could talk to, suggests something to do with another
    person, then counts down 60 seconds (cancellable) so you can save, and shuts the
-   computer down. On Android it reminds you to put the phone down instead.
+   computer down. (On Android, once there is an Android version, it will remind you to put
+   the phone down instead.)
 
 You can go through the whole flow with the keyboard alone: `Enter` picks the highlighted
 choice, `Tab` and the arrow keys move between choices, and `Esc` cancels the shutdown
@@ -65,8 +66,8 @@ countdown.
   always with a 60-second countdown you can cancel, and there's always a "just close
   Eel" option. It doesn't lock your screen, block apps or nag. Starting Eel at login is off until you tick
   **Start Eel when I log in**, and unticking it removes the entry.
-- **Portable.** Written in plain C99 and runs on Linux (X11 *and* Wayland), macOS,
-  Windows and Android.
+- **Portable.** Written in plain C99, for Linux (X11 *and* Wayland), macOS and Windows,
+  with Android planned for 0.2.0.
 
 ## Platforms
 
@@ -75,7 +76,7 @@ countdown.
 | Linux    | X11 or Wayland (picked at runtime) | XDG autostart `.desktop` file |
 | macOS    | Cocoa                      | LaunchAgent `.plist`        |
 | Windows  | Win32                      | `HKCU\…\Run` registry entry |
-| Android  | NativeActivity             | Not supported; open it from the launcher |
+| Android  | NativeActivity (planned for 0.2.0) | Not supported; open it from the launcher |
 
 ## Building
 

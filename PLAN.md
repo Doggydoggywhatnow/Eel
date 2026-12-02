@@ -353,6 +353,11 @@ on `main`.
    line, a README update with real build steps and screenshots.
 9. **Android:** `Makefile.android` following raylib's Android guide, touch input, the
    on-screen keyboard, "Put the phone down". Hold to the time limit in Risk 3.
+   **Moved to 0.2.0 under Risk 3.** The environment 0.1.0 was built in has no way to run
+   an Android app (no device, no emulator), and the on-screen keyboard is the one part
+   that can't sensibly be written blind. The small `__ANDROID__` branches already in the
+   code (no start-at-login checkbox, "Put the phone down", `eel_power_off()` returning -1)
+   compile on the desktop but have never run.
 10. **Release 0.1.0:** tag `v0.1.0`; CI attaches `eel-linux-x86_64`, `Eel-macos.zip`
     (unsigned `.app`) and `eel-windows-x86_64.exe` to the GitHub release.
 
@@ -388,6 +393,8 @@ accounts and sync.
 
 ## Later (not in 0.1.0)
 
+- Android (planned for 0.2.0): `Makefile.android`, touch input, the on-screen keyboard
+  through JNI, and the "Put the phone down" flow, tested on a real phone.
 - Light theme, and following the system theme.
 - Pause/resume a timer.
 - Optional local-only history ("what did I do this week?") in a plain text file.
