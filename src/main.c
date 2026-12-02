@@ -32,6 +32,7 @@ static const Color C_TEXT = { 0xEC, 0xE8, 0xE1, 255 };
 static const Color C_DIM = { 0x9A, 0xA3, 0xAD, 255 };
 static const Color C_ACCENT = { 0x8C, 0xC7, 0xA8, 255 };
 static const Color C_ON_ACCENT = { 0x12, 0x24, 0x1B, 255 };
+static const Color C_TRACK = { 0x3A, 0x42, 0x4D, 255 };
 static const Color C_ERROR = { 0xE3, 0x9B, 0x9B, 255 };
 
 /* Sizes at scale 1. Fonts are loaded at double size and drawn smaller, so they stay sharp. */
@@ -148,7 +149,8 @@ static struct {
     int quit;
 
     char task[TB_BYTES]; /* the current task, kept in memory only */
-    int task_secs;       /* its time, in seconds */
+    int task_secs;       /* its original time, in seconds */
+    int timer_total;     /* the length of the countdown now running (the ring's full circle) */
     double end;          /* when it ends, as a GetTime() value */
 } g;
 
@@ -515,6 +517,7 @@ static void start_task(const char *task, int seconds)
 {
     snprintf(g.task, sizeof g.task, "%s", task);
     g.task_secs = seconds;
+    g.timer_total = seconds;
     g.end = g.now + seconds; /* an end time, not a counter: stays right after slow frames */
     go(SCR_TIMER);
 }
@@ -593,20 +596,129 @@ static void screen_ask(void)
     if (start) start_task(ask.task.buf, secs);
 }
 
-/* ---- TIMER (a placeholder until milestone 4) -------------------------------------------- */
+/* ---- TIMER -------------------------------------------------------------------------- */
+
+#define TIMER_SQUARE   320
+#define RING_OUTER     120
+#define RING_THICKNESS 12
+
+/* "mm:ss", or "h:mm:ss" from one hour up. */
+static void format_clock(char *out, size_t n, int secs)
+{
+    if (secs >= 3600)
+        snprintf(out, n, "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60);
+    else
+        snprintf(out, n, "%02d:%02d", secs / 60, secs % 60);
+}
+
+/* Shortens `text` with an ellipsis until it fits in `maxw` pixels. */
+static void ellipsize(Font f, const char *text, float size_px, float maxw, char *out, size_t n)
+{
+    size_t len;
+
+    snprintf(out, n, "%s", text);
+    if (MeasureTextEx(f, out, size_px, 0).x <= maxw) return;
+
+    len = strlen(out);
+    while (len > 0) {
+        char tmp[TB_BYTES + 4];
+        size_t keep;
+        do {
+            len--;
+        } while (len > 0 && ((unsigned char)out[len] & 0xC0) == 0x80);
+        keep = len;
+        while (keep > 0 && out[keep - 1] == ' ') keep--; /* no space before the ellipsis */
+        memcpy(tmp, out, keep);
+        strcpy(tmp + keep, "…");
+        if (MeasureTextEx(f, tmp, size_px, 0).x <= maxw || len == 0) {
+            snprintf(out, n, "%s", tmp);
+            return;
+        }
+    }
+}
+
+/* The big digits. Inter's digits have different widths, which would make the clock
+ * wobble as it counts, so each character gets a fixed cell and is centered in it. */
+static void draw_clock(const char *text, float mid_x, float mid_y, float max_w)
+{
+    float size = FONT_DIGITS * ui.s;
+    float total = 0;
+    const char *c;
+    float digit_cell = 0, colon_cell;
+    char one[2] = { 0, 0 };
+    float x, top, k;
+
+    for (one[0] = '0'; one[0] <= '9'; one[0]++) {
+        float w = MeasureTextEx(fonts.digits, one, size, 0).x;
+        if (w > digit_cell) digit_cell = w;
+    }
+    colon_cell = MeasureTextEx(fonts.digits, ":", size, 0).x;
+    for (c = text; *c; c++) total += (*c == ':') ? colon_cell : digit_cell;
+
+    /* a 12 hour timer has more digits: shrink so it still fits inside the ring */
+    k = total > max_w ? max_w / total : 1.0f;
+    size *= k;
+    digit_cell *= k;
+    colon_cell *= k;
+    total *= k;
+
+    x = mid_x - total / 2;
+    top = text_top_for_middle(mid_y, size) - ui.slide;
+    for (c = text; *c; c++) {
+        float cell = (*c == ':') ? colon_cell : digit_cell;
+        float w;
+        one[0] = *c;
+        w = MeasureTextEx(fonts.digits, one, size, 0).x;
+        DrawTextEx(fonts.digits, one, (Vector2){ x + (cell - w) / 2, top }, size, 0, fade(C_TEXT));
+        x += cell;
+    }
+}
+
+/* Returns 1 when "Done early" was clicked. */
+static int draw_timer_face(double left_secs)
+{
+    Rectangle sq = rect_at(-170, TIMER_SQUARE, TIMER_SQUARE);
+    Vector2 center = { ui.cx, ui.cy + (-170 + TIMER_SQUARE / 2 - 14) * ui.s - ui.slide };
+    float outer = RING_OUTER * ui.s;
+    float inner = (RING_OUTER - RING_THICKNESS) * ui.s;
+    float frac = g.timer_total > 0 ? (float)(left_secs / g.timer_total) : 0.0f;
+    char clock_text[16], label[TB_BYTES + 4];
+    float label_mid = ui.cy + 123 * ui.s - ui.slide;
+    int secs_shown = (int)ceil(left_secs);
+
+    frac = clampf(frac, 0.0f, 1.0f);
+    if (secs_shown < 0) secs_shown = 0;
+
+    DrawRectangleRounded(sq, 0.35f, 32, fade(C_SURFACE));
+    DrawRing(center, inner, outer, 0.0f, 360.0f, 128, fade(C_TRACK));
+    /* the ring starts full and empties clockwise from 12 o'clock */
+    if (frac > 0.0f)
+        DrawRing(center, inner, outer, -90.0f + 360.0f * (1.0f - frac), 270.0f, 128, fade(C_ACCENT));
+
+    format_clock(clock_text, sizeof clock_text, secs_shown);
+    draw_clock(clock_text, center.x, center.y, 2 * inner - 24 * ui.s);
+
+    ellipsize(fonts.small, g.task, FONT_SMALL * ui.s, (TIMER_SQUARE - 56) * ui.s, label, sizeof label);
+    {
+        float size = FONT_SMALL * ui.s;
+        Vector2 m = MeasureTextEx(fonts.small, label, size, 0);
+        DrawTextEx(fonts.small, label, (Vector2){ ui.cx - m.x / 2, text_top_for_middle(label_mid, size) },
+                   size, 0, fade(C_DIM));
+    }
+
+    return draw_link(ui.cx, ui.cy + 178 * ui.s, TXT_DONE_EARLY, 0);
+}
 
 static void screen_timer(void)
 {
-    char buf[32];
-    int left = (int)ceil(g.end - g.now);
-    if (left < 0) left = 0;
+    int done_early;
 
-    snprintf(buf, sizeof buf, "%d:%02d", left / 60, left % 60);
+    /* Esc does nothing here, on purpose. */
     group_begin(g.screen_since);
-    draw_text_centered(fonts.digits, buf, FONT_DIGITS, ui.cy - 40 * ui.s, C_TEXT);
-    draw_text_centered(fonts.small, g.task, FONT_SMALL, ui.cy + 40 * ui.s, C_DIM);
-    if (draw_link(ui.cx, ui.cy + 120 * ui.s, TXT_DONE_EARLY, 0)) go_ask(); /* temporary */
+    done_early = draw_timer_face(g.end - g.now);
     group_end();
+
+    if (done_early) go_ask(); /* temporary: milestone 5 sends this to CHECK_IN */
 }
 
 /* ---- screenshots for developers (EEL_SCREENSHOT) -------------------------------------- */
