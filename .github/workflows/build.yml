@@ -1,0 +1,79 @@
+name: build
+
+# Builds Eel on Linux, macOS and Windows and runs `make check` on each. Nothing is sent
+# anywhere: the only thing uploaded is the build output (kept as a workflow artifact).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang pkg-config libgl1-mesa-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols
+      - name: Build
+        run: make CC=${{ matrix.cc }} EXTRA_CFLAGS=-Werror
+      - name: Check
+        run: make CC=${{ matrix.cc }} EXTRA_CFLAGS=-Werror check
+      - name: Keep the binary
+        if: matrix.cc == 'gcc'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eel-linux-x86_64
+          path: build/eel
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make EXTRA_CFLAGS=-Werror
+      - name: Check
+        run: make EXTRA_CFLAGS=-Werror check
+      - name: Make the app bundle
+        run: |
+          make app
+          ditto -c -k --keepParent build/Eel.app Eel-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Eel-macos
+          path: Eel-macos.zip
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: make mingw-w64-x86_64-gcc
+      - name: Build
+        run: make EXTRA_CFLAGS=-Werror
+      - name: Check
+        run: make EXTRA_CFLAGS=-Werror check
+      - name: Name the binary
+        run: cp build/eel.exe eel-windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eel-windows-x86_64
+          path: eel-windows-x86_64.exe

@@ -1,0 +1,11 @@
+# Build output
+build/
+
+# raylib build products (the sources under vendor/raylib/src are tracked)
+vendor/raylib/src/*.o
+vendor/raylib/src/*.a
+vendor/raylib/src/*-client-protocol.h
+vendor/raylib/src/*-client-protocol-code.h
+
+# Screenshots made with EEL_SCREENSHOT while developing
+/shots/

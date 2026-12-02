@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Eel
+Comment=A gentle timer that asks you what you came to your computer to do
+Exec=eel
+Terminal=false
+Categories=Utility;
