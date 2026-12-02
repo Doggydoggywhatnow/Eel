@@ -42,7 +42,7 @@ ifeq ($(TARGET_OS),WINDOWS)
     LIBS = -lopengl32 -lgdi32 -lwinmm -luser32 -ladvapi32 -mwindows
 endif
 
-SRCS = main platform
+SRCS = main timeparse platform
 OBJS = $(SRCS:%=$(BUILD)/%.o)
 
 # Every tests/test_X.c is built together with src/X.c and run.
@@ -67,7 +67,7 @@ $(BUILD):
 	mkdir -p $(BUILD)
 
 $(BUILD)/%.o: src/%.c | $(BUILD)
-	$(CC) $(CFLAGS_EEL) -I$(RAYLIB) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS_EEL) -I$(RAYLIB) -I$(RAYLIB)/external/glfw/include -MMD -MP -c $< -o $@
 
 $(BUILD)/eel$(EXE): $(OBJS) $(LIBRAYLIB)
 	$(CC) $(OBJS) $(LIBRAYLIB) $(LIBS) -o $@
