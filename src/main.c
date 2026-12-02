@@ -20,7 +20,10 @@ typedef enum {
     SCR_TIMER,
     SCR_CHECK_IN,
     SCR_REFLECT,
-    SCR_WAIT_CHECK
+    SCR_WAIT_CHECK,
+    SCR_TURN_OFF,
+    SCR_COUNTDOWN,
+    SCR_FAREWELL
 } Screen;
 
 static struct {
@@ -37,10 +40,20 @@ static struct {
     int extensions;      /* how many times this task got more time (at most 2) */
     int by_time;         /* CHECK_IN: 1 if time ran out, 0 after "Done early" */
 
+    const char *farewell; /* FAREWELL: what to say before closing... */
+    double farewell_until;  /* ...and when to close */
+
     Sound chime;
     int chime_ready;
 } g;
 
+/* EEL_SCREENSHOT (see the end of this file) */
+static struct {
+    char prefix[512];
+    int active;
+    int step;
+    int frame;
+} shot;
 
 /* ---- small helpers ------------------------------------------------------------------ */
 
@@ -221,12 +234,23 @@ static void draw_clock(const char *text, float mid_x, float mid_y, float max_w)
     }
 }
 
+/* The ring: a dim track, and on top of it the part that is left, which starts full and
+ * empties clockwise from 12 o'clock. `frac` is how much is left, 0 to 1. */
+static void draw_ring(Vector2 center, float frac)
+{
+    float outer = RING_OUTER * ui.s;
+    float inner = (RING_OUTER - RING_THICKNESS) * ui.s;
+
+    DrawRing(center, inner, outer, 0.0f, 360.0f, 128, ui_fade(C_TRACK));
+    if (frac > 0.0f)
+        DrawRing(center, inner, outer, -90.0f + 360.0f * (1.0f - frac), 270.0f, 128, ui_fade(C_ACCENT));
+}
+
 /* Returns 1 when "Done early" was clicked. */
 static int draw_timer_face(double left_secs)
 {
     Rectangle sq = ui_rect_at(-170, TIMER_SQUARE, TIMER_SQUARE);
     Vector2 center = { ui.cx, ui.cy + (-170 + TIMER_SQUARE / 2 - 14) * ui.s - ui.slide };
-    float outer = RING_OUTER * ui.s;
     float inner = (RING_OUTER - RING_THICKNESS) * ui.s;
     float frac = g.timer_total > 0 ? (float)(left_secs / g.timer_total) : 0.0f;
     char clock_text[16], label[TB_BYTES + 4];
@@ -237,10 +261,7 @@ static int draw_timer_face(double left_secs)
     if (secs_shown < 0) secs_shown = 0;
 
     DrawRectangleRounded(sq, 0.35f, 32, ui_fade(C_SURFACE));
-    DrawRing(center, inner, outer, 0.0f, 360.0f, 128, ui_fade(C_TRACK));
-    /* the ring starts full and empties clockwise from 12 o'clock */
-    if (frac > 0.0f)
-        DrawRing(center, inner, outer, -90.0f + 360.0f * (1.0f - frac), 270.0f, 128, ui_fade(C_ACCENT));
+    draw_ring(center, frac);
 
     format_clock(clock_text, sizeof clock_text, secs_shown);
     draw_clock(clock_text, center.x, center.y, 2 * inner - 24 * ui.s);
@@ -299,11 +320,7 @@ static int move_focus(int focus, int count, const Rectangle *rects)
     return focus;
 }
 
-static void go_turn_off(void)
-{
-    go_ask(); /* temporary: milestone 6 adds TURN_OFF */
-}
-
+static void go_turn_off(void);
 static void go_wait_check(void);
 static void go_reflect(void);
 
@@ -514,6 +531,169 @@ static void screen_wait_check(void)
     else if (press == 1) go_ask();
 }
 
+/* ---- TURN_OFF, COUNTDOWN, FAREWELL ---------------------------------------------------- */
+
+static struct {
+    TextBox name; /* who to go and find: never used or saved */
+    int focus;    /* 0 = the name box, 1 = the big button, 2 = "Just close Eel" */
+    const char *suggestion;
+} off;
+
+static struct {
+    double end; /* when the 60 seconds are over */
+    int failed; /* the system said no */
+} cd;
+
+static void go_turn_off(void)
+{
+    tb_init(&off.name, 40);
+    off.focus = 1; /* the big button, so Enter goes toward turning off */
+    off.suggestion = eel_suggestions[GetRandomValue(0, EEL_SUGGESTION_COUNT - 1)];
+    go(SCR_TURN_OFF);
+}
+
+static void go_countdown(void)
+{
+    cd.end = ui.now + 60.0;
+    cd.failed = 0;
+    go(SCR_COUNTDOWN);
+}
+
+static void go_farewell(const char *message, double seconds)
+{
+    g.farewell = message;
+    g.farewell_until = ui.now + seconds;
+    go(SCR_FAREWELL);
+}
+
+/* The background dims a little for the last screens. */
+static void dim_background(void)
+{
+    DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), ui_fade((Color){ 0, 0, 0, 64 }));
+}
+
+static void screen_turn_off(void)
+{
+    char go_find[TB_BYTES + 32], shown[TB_BYTES + 36];
+    float maxw = text_width(), sugg_w = maxw * 0.8f;
+    float line = FONT_BODY * UI_LINE_H;
+    float title_h = (float)ui_wrap_lines(fonts.title, TXT_OFF_TITLE, FONT_TITLE, maxw) * FONT_TITLE * UI_LINE_H;
+    float sugg_h = (float)ui_wrap_lines(fonts.body, off.suggestion, FONT_BODY, sugg_w) * line;
+    float total = title_h + 16 + line + 12 + BOX_H + 10 + line + 14 + sugg_h + 28 + BOX_H + 16 + 24;
+    float y = -total / 2 - 8;
+    Rectangle name_r, button_r;
+    int start = 0, close = 0, i;
+#if defined(__ANDROID__)
+    const char *button_label = TXT_OFF_BUTTON_PHONE;
+#else
+    const char *button_label = TXT_OFF_BUTTON;
+#endif
+
+    /* keys: Tab and the arrows move between the box, the button and the link */
+    if (in.tab) off.focus = (off.focus + (in.shift ? 2 : 1)) % 3;
+    if (in.down) off.focus = (off.focus + 1) % 3;
+    if (in.up) off.focus = (off.focus + 2) % 3;
+    if (off.focus != 0) /* typing a name starts the name box */
+        for (i = 0; i < in.nchars; i++)
+            if (in.chars[i] != ' ') {
+                off.focus = 0;
+                ui.blink0 = ui.now;
+                break;
+            }
+    if (off.focus == 0) tb_input(&off.name);
+    if (in.enter) {
+        if (off.focus == 0) off.focus = 1;
+        else if (off.focus == 1) start = 1;
+        else close = 1;
+    }
+
+    ui_group_begin(g.screen_since);
+    dim_background();
+    ui_wrapped(fonts.title, TXT_OFF_TITLE, FONT_TITLE, ui.cy + y * ui.s, maxw, C_TEXT);
+    y += title_h + 16;
+    ui_text_centered(fonts.body, TXT_OFF_WHO, FONT_BODY, ui.cy + y * ui.s, C_TEXT);
+    y += line + 12;
+    name_r = ui_rect_at(y, BOX_W, BOX_H);
+    ui_box(name_r, &off.name, TXT_OFF_NAME, off.focus == 0, 0);
+    y += BOX_H + 10;
+    if (has_nonspace(off.name.buf)) { /* the line is always reserved, so nothing jumps */
+        snprintf(go_find, sizeof go_find, TXT_OFF_GO_FIND, off.name.buf);
+        ui_ellipsize(fonts.body, go_find, FONT_BODY * ui.s, maxw, shown, sizeof shown);
+        ui_text_centered(fonts.body, shown, FONT_BODY, ui.cy + y * ui.s, C_TEXT);
+    }
+    y += line + 14;
+    ui_wrapped(fonts.body, off.suggestion, FONT_BODY, ui.cy + y * ui.s, sugg_w, C_DIM);
+    y += sugg_h + 28;
+    button_r = ui_rect_at(y, BOX_W, BOX_H);
+    if (ui_button(button_r, button_label, 1, off.focus == 1)) start = 1;
+    y += BOX_H + 16;
+    if (ui_link(ui.cx, ui.cy + y * ui.s, TXT_OFF_JUST_CLOSE, off.focus == 2)) close = 1;
+    ui_group_end();
+
+    if (in.moved && ui_hit(button_r)) off.focus = 1;
+    if (in.clicked && ui_hit(name_r)) {
+        off.focus = 0;
+        ui.blink0 = ui.now;
+    }
+
+    if (close) {
+        go_farewell(TXT_OFF_FAREWELL, 2.0);
+    } else if (start) {
+#if defined(__ANDROID__)
+        go_farewell(TXT_OFF_FAREWELL_PHONE, 3.0); /* a phone can't be turned off by an app */
+#else
+        go_countdown();
+#endif
+    }
+}
+
+static void screen_farewell(void)
+{
+    ui_group_begin(g.screen_since);
+    dim_background();
+    ui_wrapped(fonts.title, g.farewell, FONT_TITLE, ui.cy - 24 * ui.s, text_width(), C_TEXT);
+    ui_group_end();
+    if (ui.now >= g.farewell_until) g.quit = 1;
+}
+
+/* 60 seconds to save work. This is the only place eel_power_off() is called from, and only
+ * once the user has pressed the button and the time has run out. */
+static void screen_countdown(void)
+{
+    double left = cd.end - ui.now;
+    int cancel = 0;
+    Vector2 center = { ui.cx, ui.cy - 10 * ui.s };
+
+    if (!cd.failed && left <= 0.0) {
+        if (shot.active) cd.end = ui.now + 60.0; /* screenshots never turn anything off */
+        else if (eel_power_off() == 0) g.quit = 1; /* the system takes it from here */
+        else cd.failed = 1;
+    }
+
+    ui_group_begin(g.screen_since);
+    dim_background();
+    if (!cd.failed) {
+        char title[96];
+        Rectangle cancel_r = ui_rect_at(140, BOX_W, BTN_H_PLAIN);
+        int n = (int)ceil(left);
+
+        n = n < 0 ? 0 : (n > 60 ? 60 : n);
+        snprintf(title, sizeof title, TXT_COUNTDOWN_TITLE, n);
+        ui_wrapped(fonts.title, title, FONT_TITLE, ui.cy - 225 * ui.s, text_width(), C_TEXT);
+        center.y -= ui.slide;
+        draw_ring(center, (float)(left / 60.0));
+        if (ui_button(cancel_r, TXT_CANCEL, 0, 1)) cancel = 1; /* always focused */
+        if (in.enter || in.esc) cancel = 1;
+    } else {
+        Rectangle close_r = ui_rect_at(40, BOX_W, BOX_H);
+        ui_wrapped(fonts.title, TXT_OFF_FAILED, FONT_TITLE, ui.cy - 130 * ui.s, text_width(), C_TEXT);
+        if (ui_button(close_r, TXT_CLOSE_EEL, 1, 1) || in.enter) g.quit = 1;
+    }
+    ui_group_end();
+
+    if (cancel) go(SCR_TURN_OFF); /* back to TURN_OFF as it was */
+}
+
 /* ---- screenshots for developers (EEL_SCREENSHOT) -------------------------------------- */
 
 /* With EEL_SCREENSHOT=path.png set, Eel goes through its screens with fake input, writes
@@ -523,13 +703,6 @@ typedef struct {
     const char *name;
     void (*setup)(void);
 } ShotStep;
-
-static struct {
-    char prefix[512];
-    int active;
-    int step;
-    int frame;
-} shot;
 
 #define SHOT_SETTLE 30 /* frames to let animations finish before the picture is taken */
 
@@ -576,6 +749,24 @@ static void shot_wait_check(void)
     go_wait_check();
 }
 
+static void shot_turn_off(void)
+{
+    go_turn_off();
+    off.suggestion = eel_suggestions[1];
+    tb_set(&off.name, "Anna and Sam");
+}
+
+static void shot_countdown(void)
+{
+    go_countdown();
+    cd.end = ui.now + 42.0;
+}
+
+static void shot_power_failed(void)
+{
+    cd.failed = 1; /* the screen for when the system says no; eel_power_off() isn't called */
+}
+
 static const ShotStep shot_steps[] = {
     { "ask", shot_ask },
     { "timer", shot_timer },
@@ -584,6 +775,9 @@ static const ShotStep shot_steps[] = {
     { "check_in-limit", shot_check_in_limit },
     { "reflect", shot_reflect },
     { "wait_check", shot_wait_check },
+    { "turn_off", shot_turn_off },
+    { "countdown", shot_countdown },
+    { "power_failed", shot_power_failed },
 };
 
 static void shot_init(void)
@@ -620,7 +814,7 @@ static void shot_after_draw(void)
 static double frame_seconds(void)
 {
     int fps = 5;
-    if (g.screen == SCR_TIMER) fps = 15;
+    if (g.screen == SCR_TIMER || g.screen == SCR_COUNTDOWN) fps = 15;
     if (ui.now < g.boost_until || ui.animating || shot.active) fps = 60;
     return 1.0 / fps;
 }
@@ -672,6 +866,9 @@ int main(void)
             case SCR_CHECK_IN: screen_check_in(); break;
             case SCR_REFLECT: screen_reflect(); break;
             case SCR_WAIT_CHECK: screen_wait_check(); break;
+            case SCR_TURN_OFF: screen_turn_off(); break;
+            case SCR_COUNTDOWN: screen_countdown(); break;
+            case SCR_FAREWELL: screen_farewell(); break;
             }
             EndDrawing();
             shot_after_draw();

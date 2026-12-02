@@ -38,4 +38,37 @@
 #define TXT_WAIT_YES            "Yes, turn off instead"
 #define TXT_WAIT_NO             "No, it's needed"
 
+/* TURN_OFF */
+#define TXT_OFF_TITLE           "Time to put the computer away."
+#define TXT_OFF_WHO             "Who could you talk to after this?"
+#define TXT_OFF_NAME            "A name, or a few"
+#define TXT_OFF_GO_FIND         "Go find %s."
+#define TXT_OFF_BUTTON          "Turn off computer"
+#define TXT_OFF_BUTTON_PHONE    "Put the phone down"
+#define TXT_OFF_JUST_CLOSE      "Just close Eel"
+#define TXT_OFF_FAREWELL        "Okay. Step away for a bit anyway."
+#define TXT_OFF_FAREWELL_PHONE  "Press the power button and go find someone."
+
+/* COUNTDOWN */
+#define TXT_COUNTDOWN_TITLE     "Save your work. Turning off in %d…"
+#define TXT_CANCEL              "Cancel"
+#define TXT_OFF_FAILED          "Eel couldn't turn off the computer. Please shut down from your system menu."
+#define TXT_CLOSE_EEL           "Close Eel"
+
+/* One of these is shown, picked at random, on the TURN_OFF screen. Most involve another
+ * person, a few are solo, and none involve a screen. */
+static const char *const eel_suggestions[] = {
+    "Go say hi to someone in the next room.",
+    "Ask someone how their day is going, and really listen.",
+    "Make a cup of tea for two.",
+    "Go for a walk with someone.",
+    "Cook something with someone.",
+    "Call someone you haven't talked to in a while, then put the phone down.",
+    "Knock on a friend's door.",
+    "Sit outside with someone for a bit.",
+    "Step outside and look at the sky.",
+    "Get some water and stretch.",
+};
+#define EEL_SUGGESTION_COUNT ((int)(sizeof eel_suggestions / sizeof eel_suggestions[0]))
+
 #endif
