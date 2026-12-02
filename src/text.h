@@ -55,6 +55,21 @@
 #define TXT_OFF_FAILED          "Eel couldn't turn off the computer. Please shut down from your system menu."
 #define TXT_CLOSE_EEL           "Close Eel"
 
+/* Command line (eel --version, --help, --autostart) */
+#define TXT_CLI_VERSION         "eel " EEL_VERSION "\n"
+#define TXT_CLI_HELP \
+    "Usage: eel [option]\n" \
+    "\n" \
+    "With no option, Eel opens its window.\n" \
+    "\n" \
+    "  --version                 print the version and exit\n" \
+    "  --help                    print this help and exit\n" \
+    "  --autostart on|off|status start Eel when you log in (on), stop doing that (off),\n" \
+    "                            or say which of the two it is now (status)\n"
+#define TXT_CLI_AUTOSTART_FAILED "eel: couldn't change the start-at-login entry\n"
+#define TXT_CLI_AUTOSTART_ON    "on\n"
+#define TXT_CLI_AUTOSTART_OFF   "off\n"
+
 /* One of these is shown, picked at random, on the TURN_OFF screen. Most involve another
  * person, a few are solo, and none involve a screen. */
 static const char *const eel_suggestions[] = {

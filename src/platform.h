@@ -13,4 +13,29 @@ void eel_sleep(double seconds);
  * and the countdown has run out. */
 int eel_power_off(void);
 
+
+/* ---- start at login ------------------------------------------------------------------ */
+
+enum {
+    EEL_AUTOSTART_OFF = 0,    /* remove the entry */
+    EEL_AUTOSTART_ON = 1,     /* write the entry */
+    EEL_AUTOSTART_STATUS = 2  /* does the entry exist? */
+};
+
+/* Start Eel when the user logs in. The entry exists only if the user asked for it, and its
+ * existence is the whole setting, so Eel needs no settings file.
+ *
+ *   Linux    $XDG_CONFIG_HOME/autostart/eel.desktop (default ~/.config/autostart/)
+ *   macOS    ~/Library/LaunchAgents/org.eel.Eel.plist
+ *   Windows  value "Eel" in HKCU\Software\Microsoft\Windows\CurrentVersion\Run
+ *   Android  not supported
+ *
+ * Returns, for EEL_AUTOSTART_STATUS: 1 if the entry exists, 0 if not, -1 on an error.
+ * For ON and OFF: 0 if it worked and -1 if it didn't. Only STATUS never writes anything. */
+int eel_autostart(int action);
+
+/* Windows only: lets --help and friends print into the terminal Eel was started from.
+ * Does nothing on other systems. */
+void eel_attach_console(void);
+
 #endif

@@ -74,7 +74,7 @@ static struct {
     double time_since;    /* when each of them last appeared */
     double enter_since;
     int late;             /* after 22:00 local time */
-    int autostart;        /* the "Start Eel when I log in" checkbox */
+    int autostart;        /* the "Start Eel when I log in" checkbox: does the entry exist? */
 } ask;
 
 static void go(Screen s)
@@ -93,6 +93,7 @@ static void go_ask(void)
     tb_init(&ask.time, 16);
     ask.focus = 0;
     ask.shown_time = ask.shown_enter = 0;
+    ask.autostart = eel_autostart(EEL_AUTOSTART_STATUS) == 1; /* the entry is the setting */
     ask.late = lt != NULL && (lt->tm_hour >= 22 || lt->tm_hour < 5);
     ui.blink0 = ui.now;
     go(SCR_ASK);
@@ -152,8 +153,12 @@ static void screen_ask(void)
     ui_wrapped(fonts.title, TXT_ASK_TITLE, FONT_TITLE, ui.cy - 118 * ui.s, maxw, C_TEXT);
     task_r = ui_rect_at(-30, BOX_W, BOX_H);
     ui_box(task_r, &ask.task, TXT_TASK_PLACEHOLDER, ask.focus == 0, 0);
-    if (ui_checkbox(ui.cx, ui.cy + 244 * ui.s, TXT_AUTOSTART, ask.autostart))
-        ask.autostart = !ask.autostart;
+#if !defined(__ANDROID__) /* Android can't start apps at login */
+    if (ui_checkbox(ui.cx, ui.cy + 244 * ui.s, TXT_AUTOSTART, ask.autostart)) {
+        eel_autostart(ask.autostart ? EEL_AUTOSTART_OFF : EEL_AUTOSTART_ON);
+        ask.autostart = eel_autostart(EEL_AUTOSTART_STATUS) == 1; /* show what really happened */
+    }
+#endif
     ui_group_end();
 
     /* the time box slides in once there's a task */
@@ -821,9 +826,45 @@ static double frame_seconds(void)
 
 #define INPUT_TICK_SECS (1.0 / 30)
 
-int main(void)
+/* eel --version, --help and --autostart on|off|status. They never open a window. */
+static int run_command_line(int argc, char **argv)
+{
+    eel_attach_console();
+
+    if (argc == 2 && strcmp(argv[1], "--version") == 0) {
+        fputs(TXT_CLI_VERSION, stdout);
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "--help") == 0) {
+        fputs(TXT_CLI_HELP, stdout);
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--autostart") == 0) {
+        int action = -1, result;
+
+        if (strcmp(argv[2], "on") == 0) action = EEL_AUTOSTART_ON;
+        else if (strcmp(argv[2], "off") == 0) action = EEL_AUTOSTART_OFF;
+        else if (strcmp(argv[2], "status") == 0) action = EEL_AUTOSTART_STATUS;
+        if (action >= 0) {
+            result = eel_autostart(action);
+            if (action != EEL_AUTOSTART_STATUS && result == 0) result = eel_autostart(EEL_AUTOSTART_STATUS);
+            if (result < 0) {
+                fputs(TXT_CLI_AUTOSTART_FAILED, stderr);
+                return 1;
+            }
+            fputs(result == 1 ? TXT_CLI_AUTOSTART_ON : TXT_CLI_AUTOSTART_OFF, stdout);
+            return 0;
+        }
+    }
+    fputs(TXT_CLI_HELP, stderr);
+    return 2;
+}
+
+int main(int argc, char **argv)
 {
     double next_draw = 0.0;
+
+    if (argc > 1) return run_command_line(argc, argv);
 
     SetTraceLogLevel(LOG_ERROR);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | FLAG_MSAA_4X_HINT);
