@@ -48,7 +48,8 @@ you're here, do that thing, turn the computer off, then go see someone.
   suggestions point toward talking to people face to face.
 - **Your autonomy.** Eel suggests and never forces. It only shuts down after you click,
   always with a 60-second countdown you can cancel, and there's always a "just close
-  Eel" option. It doesn't lock your screen, block apps or nag. Starting Eel at login is opt-in and easy to undo.
+  Eel" option. It doesn't lock your screen, block apps or nag. Starting Eel at login is off until you tick
+  **Start Eel when I log in**, and unticking it removes the entry.
 - **Portable.** Written in plain C99 and runs on Linux (X11 *and* Wayland), macOS,
   Windows and Android.
 
@@ -58,14 +59,16 @@ you're here, do that thing, turn the computer off, then go see someone.
 |----------|----------------------------|-----------------------------|
 | Linux    | X11 or Wayland (picked at runtime) | XDG autostart `.desktop` file |
 | macOS    | Cocoa                      | LaunchAgent `.plist`        |
-| Windows  | Win32                      | Shortcut in the Startup folder |
+| Windows  | Win32                      | `HKCU\…\Run` registry entry |
 | Android  | NativeActivity             | Not supported; open it from the launcher |
 
 ## Building
 
 *Not available yet.* The planned build is one `make` command on each desktop platform.
-The only dependency is [raylib](https://www.raylib.com) (zlib license), a small C
-library for windows, drawing, input and audio. [PLAN.md](PLAN.md) has the details.
+The only dependency is [raylib](https://www.raylib.com) 5.5 (zlib license), a small C
+library for windows, drawing, input and audio. It's included in the repository, so
+there's nothing extra to install apart from a C compiler (and the X11/Wayland
+development headers on Linux). [PLAN.md](PLAN.md) has the details.
 
 ## Privacy
 
