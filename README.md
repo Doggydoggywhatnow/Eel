@@ -30,8 +30,8 @@ you're here, do that thing, then go see someone.
    long?* (for example `25`, `90m`, `1h`, `1:30`).
 3. **Enter.** Once there's a valid time, an **Enter** button appears. Press it, or press
    the Enter key.
-4. **Focus.** The view changes to timer mode. Each task is a squircle tile with its label
-   and a ring counting down.
+4. **Focus.** The view changes to timer mode: your one task, as a squircle tile with its
+   label and a ring counting down. Only one task at a time.
 5. **Check in.** The timer rings once. **Take a break** is the big, default choice. *More
    time* asks first what's left to do, and *new task* offers a short break first.
 6. **Break.** Eel asks who you could talk to, suggests something to do with another
@@ -40,7 +40,7 @@ you're here, do that thing, then go see someone.
 
 ## Principles
 
-- **Keep it simple.** One small program, one window, no accounts, no settings maze.
+- **Keep it simple.** One small program, one window, one task at a time, no accounts, no settings maze.
 - **Private by design.** No telemetry, analytics, crash reporting, update checks, or
   network code of any kind. Eel never connects to the internet.
 - **People over screens.** Eel actively encourages breaks, and its suggestions point

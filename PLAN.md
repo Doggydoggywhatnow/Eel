@@ -55,20 +55,20 @@ Split `main.c` only when it actually gets hard to read.
 ### States
 
 ```
- ASK ──(Enter)──▶ TIMERS ──(timer ends)──▶ CHECK_IN
-  ▲                 │ ▲                       │
-  │ (+ new task)    │ └── more time (after ───┤
-  │                 │     a short reflection) │
-  └─────────────────┘◀──── new task ──────────┤  (offers a break first)
-                                              └── take a break ──▶ BREAK ──▶ GOODBYE / ASK
+ ASK ──(Enter)──▶ TIMER ──(time's up, or "Done early")──▶ CHECK_IN
+  ▲                 ▲                                       │
+  │                 └──── more time (after a reflection) ───┤
+  └──────────────────────── new task ───────────────────────┤  (offers a break first)
+                                                            └── take a break ──▶ BREAK ──▶ GOODBYE / ASK
 ```
 
 - **ASK**: "Welcome! What do you want to do today?" and the task box. The time box
   appears below it once the task box has text. The **Enter** button appears once the
   time can be read. The Enter key does the same thing as the button.
-- **TIMERS**: a grid of squircle tiles. Each tile shows a task label, the time left
-  (`mm:ss`), and a ring that empties as time passes. A small **+** button goes back to
-  ASK to add another task. 0.1.0 allows several timers at once (up to 8 is plenty).
+- **TIMER**: **one task at a time.** A single large squircle in the middle of the window
+  shows the task label, the time left (`mm:ss`), and a ring that empties as time passes.
+  There's no way to add a second task while one is running: one thing, then the next.
+  A small, quiet **Done early** link goes straight to CHECK_IN (no chime).
 - **CHECK_IN**: shown when a timer reaches zero, after one chime. The window is raised
   and focused if the platform allows it. It shows "Time's up for *‹task›*." and three
   choices. **The break is the main choice:**
@@ -76,7 +76,7 @@ Split `main.c` only when it actually gets hard to read.
     it): goes to BREAK.
   - **I genuinely need more time** (smaller, plain): first asks one question, *"What's
     left to do?"*, and shows the total time spent in front of the screen this session.
-    Then it asks how much time (same time box) and goes back to TIMERS. The extra time is
+    Then it asks how much time (same time box) and goes back to TIMER. The extra time is
     capped at half the original time; to go past that, start a new task.
   - **I have a new task** (smaller, plain): first shows *"You've been at it for ‹1h 20m›.
     A 5-minute break first?"* with **Break first** (default) and **Skip**.
@@ -122,7 +122,7 @@ There are no error dialogs.
 
 - Soft, calm palette, with light and dark themes that follow the system where raylib can
   tell (and otherwise use dark).
-- Rounded text boxes (`DrawRectangleRounded`), squircle tiles, and a ring drawn with
+- Rounded text boxes (`DrawRectangleRounded`), one squircle tile, and a ring drawn with
   `DrawRing`, going from full to empty.
 - Short ease-in animations when the time box and Enter button appear (about 150 ms).
   Nothing flashy.
@@ -143,7 +143,7 @@ Each milestone ends with something that runs.
    setting).
 2. **ASK screen**: welcome text, task box, time box that appears, time parsing, Enter
    button, keyboard input (typing, backspace, Enter, Tab between boxes, paste).
-3. **TIMERS screen**: squircle tiles, labels, countdown ring, `+` button, several timers.
+3. **TIMER screen**: one squircle tile, label, countdown ring, "Done early" link.
 4. **Chime + CHECK_IN + BREAK**: bell sound made in code, the check-in screen with the
    break as the default, the reflection step for "more time", the break screen with its
    filling ring, the "who could you talk to?" box and the
@@ -163,7 +163,7 @@ Each milestone ends with something that runs.
 - [ ] Builds with `-std=c99 -Wall -Wextra -pedantic` and no warnings on gcc and clang.
 - [ ] Runs on Linux under X11 **and** under Wayland (GNOME and KDE at least), macOS and
       Windows. Android builds and the basic flow works.
-- [ ] The full flow works with only the keyboard: ASK → TIMERS → chime → CHECK_IN → each
+- [ ] The full flow works with only the keyboard: ASK → TIMER → chime → CHECK_IN → each
       of the three choices → BREAK → GOODBYE.
 - [ ] Pressing Enter at every check-in leads to a break.
 - [ ] Names typed into "who could you talk to?" never reach the disk.
@@ -177,7 +177,7 @@ Each milestone ends with something that runs.
 
 ## Not in 0.1.0
 
-To keep things simple, 0.1.0 leaves out: saving or restoring timers, history or stats,
+To keep things simple, 0.1.0 leaves out: several tasks at once, saving or restoring timers, history or stats,
 settings screens, notifications through the OS notification system, tray icons, pausing
 timers, sounds other than the one chime, translations, accounts and sync.
 
@@ -192,7 +192,5 @@ timers, sounds other than the one chime, translations, accounts and sync.
 
 ## Open questions
 
-1. **Several timers at once**: the idea mentions timers being *added* to the view, so
-   0.1.0 plans for several. Should it be one task at a time to keep focus?
-2. **Start at login**: is the opt-in `--autostart` command enough, or should the first
+1. **Start at login**: is the opt-in `--autostart` command enough, or should the first
    launch ask "Start Eel when you log in?"
