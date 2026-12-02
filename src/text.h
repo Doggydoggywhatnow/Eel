@@ -17,4 +17,25 @@
 /* TIMER */
 #define TXT_DONE_EARLY       "Done early"
 
+/* CHECK_IN. %s is the task, or a length of time like "1h 20m". */
+#define TXT_CHECKIN_TIMES_UP    "Time's up for “%s”."
+#define TXT_CHECKIN_DONE        "Nice, “%s” is done."
+#define TXT_CHECKIN_ON_COMPUTER "You've been on the computer for %s."
+#define TXT_CHECKIN_LONG        "That's %s on the computer. Your eyes and your people would like you back."
+#define TXT_LESS_THAN_A_MINUTE  "less than a minute"
+#define TXT_BTN_TURN_OFF        "I'm done, turn off the computer"
+#define TXT_BTN_MORE_TIME       "I genuinely need more time"
+#define TXT_BTN_NEW_TASK        "I have a new task"
+#define TXT_EXTENDED_TWICE      "Extended twice already. If it's really needed, start it as a new task."
+
+/* REFLECT (part of "more time") */
+#define TXT_REFLECT_TITLE       "What's left to do?"
+#define TXT_REFLECT_PLACEHOLDER "Just this one last thing…"
+#define TXT_REFLECT_TIME        "How much more? (up to %s)"
+
+/* WAIT_CHECK (part of "new task") */
+#define TXT_WAIT_TITLE          "Could this wait until tomorrow?"
+#define TXT_WAIT_YES            "Yes, turn off instead"
+#define TXT_WAIT_NO             "No, it's needed"
+
 #endif

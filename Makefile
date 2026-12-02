@@ -42,7 +42,7 @@ ifeq ($(TARGET_OS),WINDOWS)
     LIBS = -lopengl32 -lgdi32 -lwinmm -luser32 -ladvapi32 -mwindows
 endif
 
-SRCS = main timeparse platform
+SRCS = main ui timeparse chime platform
 OBJS = $(SRCS:%=$(BUILD)/%.o)
 
 # Every tests/test_X.c is built together with src/X.c and run.

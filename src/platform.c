@@ -12,6 +12,8 @@
     #include <time.h>
 #endif
 
+/* ---- sleeping ----------------------------------------------------------------------- */
+
 void eel_sleep(double seconds)
 {
     if (seconds <= 0.0) return;
