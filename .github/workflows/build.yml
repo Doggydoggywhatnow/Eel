@@ -31,12 +31,15 @@ jobs:
         run: make CC=${{ matrix.cc }} EXTRA_CFLAGS=-Werror
       - name: Check
         run: make CC=${{ matrix.cc }} EXTRA_CFLAGS=-Werror check
+      - name: Name the binary
+        if: matrix.cc == 'gcc'
+        run: cp build/eel eel-linux-x86_64
       - name: Keep the binary
         if: matrix.cc == 'gcc'
         uses: actions/upload-artifact@v4
         with:
           name: eel-linux-x86_64
-          path: build/eel
+          path: eel-linux-x86_64
 
   macos:
     runs-on: macos-latest
@@ -77,3 +80,29 @@ jobs:
         with:
           name: eel-windows-x86_64
           path: eel-windows-x86_64.exe
+
+  # Only for a tag like v0.1.0, and only if Linux, macOS and Windows all built and passed
+  # `make check`. This job is the only one that can write to the repository (to attach the
+  # three files to the release); the others only read.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x release/eel-linux-x86_64/eel-linux-x86_64
+          gh release create "$GITHUB_REF_NAME" \
+            release/eel-linux-x86_64/eel-linux-x86_64 \
+            release/Eel-macos/Eel-macos.zip \
+            release/eel-windows-x86_64/eel-windows-x86_64.exe \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Eel ${GITHUB_REF_NAME#v}" \
+            --notes "Eel ${GITHUB_REF_NAME#v}. Linux: run chmod +x eel-linux-x86_64 first. macOS: the app is unsigned, so macOS will ask you to allow it. Windows: eel-windows-x86_64.exe. Android is planned for 0.2.0. See the README for what Eel does and how it is built."
