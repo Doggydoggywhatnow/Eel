@@ -12,16 +12,16 @@ You type a task, say how long it should take, and press Enter. Eel shows the tas
 rounded tile with a ring that slowly empties as time passes. When the time is up, Eel
 chimes once and asks:
 
-- **Can I take a break?** (the big, default button)
+- **Am I done? Then turn off the computer.** (the big, default button)
 - Do I genuinely need more time?
 - Do I have a new task?
 
-Eel is on the side of the break. It asks *"Who could you talk to right now?"*, suggests
-something like *"Ask someone how their day is going"* or *"Make a cup of tea for two"*,
-and quietly counts down a short break while you're away from the screen. :)
+Eel is on the side of turning off. It asks *"Who could you talk to after this?"*,
+suggests something like *"Ask someone how their day is going"* or *"Make a cup of tea for
+two"*, gives you 60 seconds to save your work, and shuts the computer down. :)
 
 The aim is **more thoughtful computer use and more time with real people**: decide why
-you're here, do that thing, then go see someone.
+you're here, do that thing, turn the computer off, then go see someone.
 
 ## How it works
 
@@ -32,21 +32,23 @@ you're here, do that thing, then go see someone.
    the Enter key.
 4. **Focus.** The view changes to timer mode: your one task, as a squircle tile with its
    label and a ring counting down. Only one task at a time.
-5. **Check in.** The timer rings once. **Take a break** is the big, default choice. *More
-   time* asks first what's left to do, and *new task* offers a short break first.
-6. **Break.** Eel asks who you could talk to, suggests something to do with another
-   person, and shows a calm ring that fills up while you're away. Then you can call it a
-   day or come back to a new task.
+5. **Check in.** The timer rings once. **Turn off the computer** is the big, default
+   choice. *More time* asks first what's left to do, and *new task* asks whether it could
+   wait until tomorrow.
+6. **Turn off.** Eel asks who you could talk to, suggests something to do with another
+   person, then counts down 60 seconds (cancellable) so you can save, and shuts the
+   computer down. On Android it reminds you to put the phone down instead.
 
 ## Principles
 
 - **Keep it simple.** One small program, one window, one task at a time, no accounts, no settings maze.
 - **Private by design.** No telemetry, analytics, crash reporting, update checks, or
   network code of any kind. Eel never connects to the internet.
-- **People over screens.** Eel actively encourages breaks, and its suggestions point
-  toward talking to people face to face.
-- **Your autonomy.** Eel suggests and never forces. It does not lock your screen, log
-  you out, block apps, or nag. Starting Eel at login is opt-in and easy to undo.
+- **People over screens.** Eel actively encourages turning the computer off, and its
+  suggestions point toward talking to people face to face.
+- **Your autonomy.** Eel suggests and never forces. It only shuts down after you click,
+  always with a 60-second countdown you can cancel, and there's always a "just close
+  Eel" option. It doesn't lock your screen, block apps or nag. Starting Eel at login is opt-in and easy to undo.
 - **Portable.** Written in plain C99 and runs on Linux (X11 *and* Wayland), macOS,
   Windows and Android.
 
