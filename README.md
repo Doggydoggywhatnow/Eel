@@ -2,7 +2,10 @@
 
 **A gentle timer that asks you what you came to your computer to do.**
 
-> Status: planning. Nothing is built yet. See [PLAN.md](PLAN.md) for the road to 0.1.0.
+> Status: the desktop app for 0.1.0 is written and runs on Linux (tested on X11). The
+> macOS and Windows builds are made by CI on every push, but nobody has run them on a real
+> machine yet, Wayland hasn't been tried either, and Android isn't built yet. Turning the
+> computer off has not been tried on a real machine. See [PLAN.md](PLAN.md) for what's left.
 
 Eel opens when your computer starts and asks one question:
 
@@ -23,6 +26,14 @@ two"*, gives you 60 seconds to save your work, and shuts the computer down. :)
 The aim is **more thoughtful computer use and more time with real people**: decide why
 you're here, do that thing, turn the computer off, then go see someone.
 
+| Ask | Timer |
+|-----|-------|
+| ![Eel asking what you want to do, with a time box and an Enter button](assets/screenshots/ask.png) | ![A rounded tile with a ring that is emptying and 14:32 left](assets/screenshots/timer.png) |
+
+| Check in | Turn off |
+|----------|----------|
+| ![The check-in: the big "I'm done, turn off the computer" button and two quiet ones](assets/screenshots/check_in.png) | ![Who could you talk to after this? with a suggestion and the Turn off button](assets/screenshots/turn_off.png) |
+
 ## How it works
 
 1. **Ask.** A welcome line and one empty rounded text box: *what do you want to do?*
@@ -38,6 +49,10 @@ you're here, do that thing, turn the computer off, then go see someone.
 6. **Turn off.** Eel asks who you could talk to, suggests something to do with another
    person, then counts down 60 seconds (cancellable) so you can save, and shuts the
    computer down. On Android it reminds you to put the phone down instead.
+
+You can go through the whole flow with the keyboard alone: `Enter` picks the highlighted
+choice, `Tab` and the arrow keys move between choices, and `Esc` cancels the shutdown
+countdown.
 
 ## Principles
 
@@ -64,20 +79,74 @@ you're here, do that thing, turn the computer off, then go see someone.
 
 ## Building
 
-*Not available yet.* The planned build is one `make` command on each desktop platform.
-The only dependency is [raylib](https://www.raylib.com) 5.5 (zlib license), a small C
-library for windows, drawing, input and audio. It's included in the repository, so
-there's nothing extra to install apart from a C compiler (and the X11/Wayland
-development headers on Linux). [PLAN.md](PLAN.md) has the details.
+You need a C compiler and `make`. The only dependency, [raylib](https://www.raylib.com)
+5.5 (zlib license), is included in `vendor/raylib`, and so is the Inter font, so there's
+nothing to download.
+
+**Linux** (Debian and Ubuntu package names; other distributions have the same things under
+other names). Eel is built with both X11 and Wayland support:
+
+```bash
+sudo apt install build-essential libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev \
+    libxcursor-dev libxi-dev libwayland-dev libxkbcommon-dev wayland-protocols pkg-config
+make
+build/eel
+```
+
+**macOS** (install the compiler once with `xcode-select --install`). `make app` builds an
+unsigned `build/Eel.app`, so macOS will ask you to allow it the first time:
+
+```bash
+make
+make app
+```
+
+**Windows** ([MSYS2](https://www.msys2.org), in the "MSYS2 MinGW x64" shell):
+
+```bash
+pacman -S make mingw-w64-x86_64-gcc
+make
+```
+
+That gives you `build/eel.exe`. Other targets:
+
+```bash
+make check    # run the tests, then check that src/ has no network code and no stray file code
+make clean    # remove build/ and raylib's build products
+make font     # regenerate src/font_inter.h from assets/fonts (only needed if the fonts change)
+```
+
+CI builds and checks Eel on Linux (gcc and clang), macOS and Windows on every push, with
+warnings turned into errors. [PLAN.md](PLAN.md) has the details.
+
+### Command line
+
+```bash
+eel --version                  # eel 0.1.0
+eel --help
+eel --autostart on|off|status  # start Eel at login (off by default)
+```
+
+### Looking at the screens without a display
+
+For development and for screenshots in a cloud or CI environment, set `EEL_SCREENSHOT`.
+Eel then goes through its screens with fake input, writes one picture per screen
+(`shots-ask.png`, `shots-timer.png`, ...) and quits. Without the variable it writes nothing.
+
+```bash
+EEL_SCREENSHOT=shots.png xvfb-run build/eel
+```
 
 ## Privacy
 
 Eel has no network code at all. In 0.1.0 it doesn't write any files either: your tasks
 stay in memory and are gone when you close the app. The only file you might create is
 the optional start-at-login entry, and you can delete it whenever you like. Names you
-type into "who could you talk to?" are never saved.
+type into "who could you talk to?" are never saved. (Your graphics driver may keep its own
+cache of compiled shaders, as it does for any program that draws. That is the driver's, and
+it holds nothing you typed.)
 
 ## License
 
-Public domain ([The Unlicense](LICENSE)). raylib is zlib-licensed, and the bundled font
-will use the SIL Open Font License.
+Public domain ([The Unlicense](LICENSE)). raylib is zlib-licensed, and the bundled font,
+Inter, is under the SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)).

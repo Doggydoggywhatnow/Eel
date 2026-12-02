@@ -358,27 +358,27 @@ on `main`.
 
 ## Done means
 
-- [ ] `make check` passes with no warnings on gcc and clang, in CI on Linux, macOS and
+- [x] `make check` passes with no warnings on gcc and clang, in CI on Linux, macOS and
       Windows.
 - [ ] One Linux binary runs under X11 **and** Wayland (GNOME and KDE at least), plus
       macOS and Windows. Android builds and the basic flow works (or Android is moved to
       0.2.0 under Risk 3).
 - [ ] The full flow works with only the keyboard: ASK → TIMER → chime → CHECK_IN → each
       of the three choices → TURN_OFF → COUNTDOWN → shutdown.
-- [ ] Pressing `Enter` at every check-in leads toward turning off, and the countdown can
+- [x] Pressing `Enter` at every check-in leads toward turning off, and the countdown can
       always be cancelled with `Enter` or `Esc`.
 - [ ] Shutdown works on Linux (X11 and Wayland), macOS and Windows, and Eel says clearly
       when it can't.
-- [ ] Tasks, reflections and names never reach the disk. The only thing Eel ever writes
+- [x] Tasks, reflections and names never reach the disk. The only thing Eel ever writes
       is the start-at-login entry, and only when the user asks for it (apart from
       `EEL_SCREENSHOT` screenshots, which a developer has to ask for).
 - [ ] The timer stays accurate to within a second over 60 minutes, including while the
       window is minimized (on Wayland too).
-- [ ] No network activity: `strace -f -e trace=network build/eel` shows no
+- [x] No network activity: `strace -f -e trace=network build/eel` shows no
       `socket(AF_INET…)` or `socket(AF_INET6…)` calls. Local `AF_UNIX` sockets to the
       display server and audio are fine.
 - [ ] Idle CPU use is close to zero (under 1% on TIMER).
-- [ ] README build steps work on a clean machine.
+- [x] README build steps work on a clean machine.
 
 ## Not in 0.1.0
 
@@ -395,3 +395,8 @@ accounts and sync.
 - Translations (all strings are already in `text.h`).
 - Picking a chime and setting its volume.
 - Your own suggestions, saved in a plain text file.
+- Longer unit words in the time box ("1 hour", "30 minutes", "90 mins"). 0.1.0 accepts only
+  the forms in the table above.
+- A keyboard way to press "Done early" on the timer screen.
+- Draw the other screens only when something on them changes, the way the timer screen
+  already skips frames that would look identical.

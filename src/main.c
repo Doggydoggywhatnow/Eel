@@ -732,8 +732,10 @@ static void shot_check_in(void)
 
 static void shot_check_in_long(void)
 {
-    g.start = ui.now - 100 * 60; /* 90 minutes or more: the longer line */
+    g.start = ui.now - 100 * 60; /* 90 minutes or more: the longer line, and the longest task */
     g.by_time = 1;
+    snprintf(g.task, sizeof g.task, "%s",
+             "Write the quarterly report for the whole department, then email it to everyone");
 }
 
 static void shot_check_in_limit(void)
@@ -761,6 +763,13 @@ static void shot_turn_off(void)
     tb_set(&off.name, "Anna and Sam");
 }
 
+static void shot_turn_off_long(void)
+{
+    go_turn_off();
+    off.suggestion = eel_suggestions[5]; /* the longest one */
+    tb_set(&off.name, "Alexandra Maria de los Angeles Fernandez-Smith");
+}
+
 static void shot_countdown(void)
 {
     go_countdown();
@@ -781,6 +790,7 @@ static const ShotStep shot_steps[] = {
     { "reflect", shot_reflect },
     { "wait_check", shot_wait_check },
     { "turn_off", shot_turn_off },
+    { "turn_off-long", shot_turn_off_long },
     { "countdown", shot_countdown },
     { "power_failed", shot_power_failed },
 };
@@ -826,6 +836,48 @@ static double frame_seconds(void)
 
 #define INPUT_TICK_SECS (1.0 / 30)
 
+/* On TIMER and COUNTDOWN, what the picture shows: the seconds on the clock and where the
+ * end of the ring is (to half a pixel at design size). If neither changed since the last
+ * frame, drawing again would give the very same picture, so Eel skips it. That keeps a long
+ * timer at about one frame a second instead of fifteen. Other screens return -1: always draw. */
+static long picture_signature(void)
+{
+    double left, total;
+
+    if (g.screen == SCR_TIMER) {
+        left = g.end - ui.now;
+        total = g.timer_total;
+    } else if (g.screen == SCR_COUNTDOWN && !cd.failed) {
+        left = cd.end - ui.now;
+        total = 60.0;
+    } else {
+        return -1;
+    }
+    if (left < 0.0) left = 0.0;
+    return (long)ceil(left) * 4096L + (long)(left / total * 1500.0);
+}
+
+static void draw_frame(void)
+{
+    ui_begin_frame();
+
+    BeginDrawing();
+    ClearBackground(C_BG);
+    switch (g.screen) {
+    case SCR_ASK: screen_ask(); break;
+    case SCR_TIMER: screen_timer(); break;
+    case SCR_CHECK_IN: screen_check_in(); break;
+    case SCR_REFLECT: screen_reflect(); break;
+    case SCR_WAIT_CHECK: screen_wait_check(); break;
+    case SCR_TURN_OFF: screen_turn_off(); break;
+    case SCR_COUNTDOWN: screen_countdown(); break;
+    case SCR_FAREWELL: screen_farewell(); break;
+    }
+    EndDrawing();
+    shot_after_draw();
+    SwapScreenBuffer();
+}
+
 /* eel --version, --help and --autostart on|off|status. They never open a window. */
 static int run_command_line(int argc, char **argv)
 {
@@ -863,6 +915,8 @@ static int run_command_line(int argc, char **argv)
 int main(int argc, char **argv)
 {
     double next_draw = 0.0;
+    double last_draw = 0.0, last_screen_since = -1.0;
+    long last_sig = -1;
 
     if (argc > 1) return run_command_line(argc, argv);
 
@@ -892,28 +946,26 @@ int main(int argc, char **argv)
      * Input is polled on a steady 30 Hz tick even when nothing is drawn, so no key press
      * or click is lost at 5 fps. Whenever input arrives, a frame is drawn right away. */
     while (!WindowShouldClose() && !g.quit) {
+        int draw;
+        long sig;
+
         ui.now = GetTime();
         ui_read_input();
         if (in.any) g.boost_until = ui.now + 1.0;
 
-        if (in.any || ui.now >= next_draw) {
-            ui_begin_frame();
-
-            BeginDrawing();
-            ClearBackground(C_BG);
-            switch (g.screen) {
-            case SCR_ASK: screen_ask(); break;
-            case SCR_TIMER: screen_timer(); break;
-            case SCR_CHECK_IN: screen_check_in(); break;
-            case SCR_REFLECT: screen_reflect(); break;
-            case SCR_WAIT_CHECK: screen_wait_check(); break;
-            case SCR_TURN_OFF: screen_turn_off(); break;
-            case SCR_COUNTDOWN: screen_countdown(); break;
-            case SCR_FAREWELL: screen_farewell(); break;
-            }
-            EndDrawing();
-            shot_after_draw();
-            SwapScreenBuffer();
+        draw = in.any || ui.now >= next_draw;
+        sig = draw ? picture_signature() : -1;
+        /* a frame that is only due by the clock is skipped if it would look the same */
+        if (draw && !in.any && sig >= 0 && sig == last_sig && g.screen_since == last_screen_since &&
+            !ui.animating && !shot.active && ui.now - last_draw < 1.0) {
+            draw = 0;
+            next_draw = ui.now + frame_seconds();
+        }
+        if (draw) {
+            last_sig = sig;
+            last_screen_since = g.screen_since;
+            last_draw = ui.now;
+            draw_frame();
             next_draw = ui.now + frame_seconds();
         }
 
