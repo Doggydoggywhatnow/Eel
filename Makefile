@@ -6,6 +6,7 @@
 #   make check    make test, then look for network or file code that doesn't belong
 #   make font     regenerate src/font_inter.h from assets/fonts
 #   make app      macOS only: build/Eel.app
+#   make appimage Linux only: build/Eel-x86_64.AppImage (needs appimagetool, see below)
 #   make clean    remove build/ and raylib's build products
 
 # Our own code is plain C99 and warning-clean. Pass EXTRA_CFLAGS=-Werror in CI.
@@ -50,7 +51,7 @@ TESTS = $(patsubst tests/test_%.c,%,$(wildcard tests/test_*.c))
 
 LIBRAYLIB = $(RAYLIB)/libraylib.a
 
-.PHONY: all test check font app clean
+.PHONY: all test check font app appimage clean
 
 all: $(BUILD)/eel$(EXE)
 
@@ -115,6 +116,34 @@ ifeq ($(TARGET_OS),MACOS)
 	cp dist/macos/Info.plist $(BUILD)/Eel.app/Contents/Info.plist
 else
 	@echo "make app only works on macOS"; exit 1
+endif
+
+# ---- Linux AppImage ----------------------------------------------------------------------
+#
+# One file that runs on most Linux desktops without installing anything. Eel only links
+# libc and libm: OpenGL, X11, Wayland and audio are loaded from the computer it runs on, so
+# nothing else is bundled. An AppImage needs at least the glibc it was built with, so build
+# it on an older system to run on more of them (CI uses Ubuntu 22.04).
+#
+# Needs appimagetool: this target downloads nothing, so point APPIMAGETOOL at one you have.
+# Without FUSE, extract it first (appimagetool.AppImage --appimage-extract) and use
+# squashfs-root/AppRun:  make appimage APPIMAGETOOL=path/to/appimagetool
+APPIMAGETOOL ?= appimagetool
+ARCH         ?= $(shell uname -m)
+APPDIR        = $(BUILD)/Eel.AppDir
+
+appimage: all
+ifeq ($(TARGET_OS),LINUX)
+	rm -rf $(APPDIR)
+	mkdir -p $(APPDIR)/usr/bin
+	cp $(BUILD)/eel $(APPDIR)/usr/bin/eel
+	cp dist/linux/eel.desktop $(APPDIR)/eel.desktop
+	cp dist/linux/eel.png $(APPDIR)/eel.png
+	ln -s eel.png $(APPDIR)/.DirIcon
+	ln -s usr/bin/eel $(APPDIR)/AppRun
+	ARCH=$(ARCH) $(APPIMAGETOOL) $(APPDIR) $(BUILD)/Eel-$(ARCH).AppImage
+else
+	@echo "make appimage only works on Linux"; exit 1
 endif
 
 clean:

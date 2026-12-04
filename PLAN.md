@@ -55,6 +55,7 @@ Eel/
 ├── vendor/raylib/      # raylib 5.5: src/ and LICENSE only (no examples, no docs)
 ├── dist/
 │   ├── linux/eel.desktop   # launcher entry (the autostart file is written by Eel itself)
+│   ├── linux/eel.png       # the icon (the AppImage needs one)
 │   └── macos/Info.plist    # for the Eel.app bundle
 ├── .github/workflows/build.yml
 ├── Makefile
@@ -88,6 +89,7 @@ include raylib, so it can be tested without a display.
 | `make check` | Runs `make test`, then fails if `src/` mentions `socket`, `connect(`, `getaddrinfo`, `curl`, `http` or `fopen` outside `platform.c` |
 | `make font` | Builds `tools/embed.c` and regenerates `src/font_inter.h` |
 | `make app` | macOS only: builds `build/Eel.app` |
+| `make appimage` | Linux only: builds `build/Eel-x86_64.AppImage` with an `appimagetool` you point `APPIMAGETOOL` at (the target downloads nothing). Eel only links libc and libm, so nothing else is bundled: OpenGL, X11, Wayland and audio come from the system. An AppImage needs at least the glibc it was built with, so CI builds it on Ubuntu 22.04 and fails if Eel ever needs a newer glibc than 2.35. When run from an AppImage, the start-at-login entry points at the `.AppImage` file (`$APPIMAGE`), not at its temporary mount. |
 | `make clean` | Removes `build/` (and raylib's object files) |
 
 Compiler flags for our code: `-std=c99 -Wall -Wextra -pedantic -O2`. Don't use these
@@ -359,7 +361,7 @@ on `main`.
    code (no start-at-login checkbox, "Put the phone down", `eel_power_off()` returning -1)
    compile on the desktop but have never run.
 10. **Release 0.1.0:** tag `v0.1.0`; CI attaches `eel-linux-x86_64`, `Eel-macos.zip`
-    (unsigned `.app`) and `eel-windows-x86_64.exe` to the GitHub release.
+    (unsigned `.app`), `Eel-x86_64.AppImage` and `eel-windows-x86_64.exe` to the GitHub release.
 
 ## Done means
 

@@ -41,6 +41,49 @@ jobs:
           name: eel-linux-x86_64
           path: eel-linux-x86_64
 
+  # An AppImage needs at least the glibc it was built with, so it is built on an older
+  # Ubuntu than the other jobs: Ubuntu 22.04 (glibc 2.35) lets it run on most current systems.
+  # appimagetool is downloaded at a fixed version and checked against its sha256 before it
+  # runs. That is build time only: Eel itself never touches the network.
+  appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgl1-mesa-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols
+      - name: Build
+        run: make EXTRA_CFLAGS=-Werror
+      - name: Check
+        run: make EXTRA_CFLAGS=-Werror check
+      - name: Check that Eel doesn't need a newer glibc than Ubuntu 22.04 has
+        run: |
+          max=$(objdump -T build/eel | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -V | tail -1)
+          echo "Eel needs glibc $max (limit 2.35)"
+          [ "$(printf '%s\n' "$max" 2.35 | sort -V | tail -1)" = 2.35 ]
+      - name: Get appimagetool 1.9.1
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o appimagetool.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool.AppImage" | sha256sum -c -
+          chmod +x appimagetool.AppImage
+          ./appimagetool.AppImage --appimage-extract
+      - name: Build the AppImage
+        run: make appimage APPIMAGETOOL="$RUNNER_TEMP/squashfs-root/AppRun"
+      - name: Try it (extract and run, since runners have no FUSE)
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          build/Eel-x86_64.AppImage --version
+          [ "$(build/Eel-x86_64.AppImage --version)" = "eel 0.1.0" ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Eel-x86_64.AppImage
+          path: build/Eel-x86_64.AppImage
+
   macos:
     runs-on: macos-latest
     steps:
@@ -81,12 +124,12 @@ jobs:
           name: eel-windows-x86_64
           path: eel-windows-x86_64.exe
 
-  # Only for a tag like v0.1.0, and only if Linux, macOS and Windows all built and passed
+  # Only for a tag like v0.1.0, and only if Linux (program and AppImage), macOS and Windows all built and passed
   # `make check`. This job is the only one that can write to the repository (to attach the
   # three files to the release); the others only read.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, macos, windows]
+    needs: [linux, appimage, macos, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,11 +141,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          chmod +x release/eel-linux-x86_64/eel-linux-x86_64
+          chmod +x release/eel-linux-x86_64/eel-linux-x86_64 release/Eel-x86_64.AppImage/Eel-x86_64.AppImage
           gh release create "$GITHUB_REF_NAME" \
             release/eel-linux-x86_64/eel-linux-x86_64 \
+            release/Eel-x86_64.AppImage/Eel-x86_64.AppImage \
             release/Eel-macos/Eel-macos.zip \
             release/eel-windows-x86_64/eel-windows-x86_64.exe \
             --repo "$GITHUB_REPOSITORY" \
             --title "Eel ${GITHUB_REF_NAME#v}" \
-            --notes "Eel ${GITHUB_REF_NAME#v}. Linux: run chmod +x eel-linux-x86_64 first. macOS: the app is unsigned, so macOS will ask you to allow it. Windows: eel-windows-x86_64.exe. Android is planned for 0.2.0. See the README for what Eel does and how it is built."
+            --notes "Eel ${GITHUB_REF_NAME#v}. Linux: Eel-x86_64.AppImage runs on most desktops (chmod +x it first); eel-linux-x86_64 is the bare program. macOS: the app is unsigned, so macOS will ask you to allow it. Windows: eel-windows-x86_64.exe. Android is planned for 0.2.0. See the README for what Eel does and how it is built."

@@ -191,9 +191,23 @@ static int exe_path(char *out, size_t n)
     strcpy(out, resolved);
     return 0;
 #else
+    const char *appdir = getenv("APPDIR");
+    const char *appimage = getenv("APPIMAGE");
     ssize_t len = readlink("/proc/self/exe", out, n - 1);
+
     if (len <= 0) return -1;
     out[len] = '\0';
+
+    /* Inside an AppImage the program runs from a temporary mount that is gone once Eel
+     * closes, so the entry has to point at the .AppImage file itself. The AppImage runtime
+     * says where that is in $APPIMAGE. It is only trusted when we really are running from
+     * inside $APPDIR, so a leftover $APPIMAGE from some other program can't redirect it. */
+    if (appdir != NULL && appimage != NULL && appdir[0] == '/' && appimage[0] == '/' &&
+        strncmp(out, appdir, strlen(appdir)) == 0 && out[strlen(appdir)] == '/' &&
+        access(appimage, X_OK) == 0) {
+        if (strlen(appimage) >= n) return -1;
+        strcpy(out, appimage);
+    }
     return 0;
 #endif
 }

@@ -94,6 +94,26 @@ make
 build/eel
 ```
 
+**Linux AppImage**: one file that is meant to run on most current Linux desktops without
+installing anything. Download `Eel-x86_64.AppImage` from the release, then:
+
+```bash
+chmod +x Eel-x86_64.AppImage
+./Eel-x86_64.AppImage
+```
+
+To build it yourself you need [appimagetool](https://github.com/AppImage/appimagetool) (the
+build never downloads anything, so you point it at the one you have). An AppImage needs at
+least the glibc of the system it was built on, which is why CI builds the released one on
+Ubuntu 22.04:
+
+```bash
+make appimage APPIMAGETOOL=/path/to/appimagetool
+```
+
+If you turn on "Start Eel when I log in" from an AppImage, the entry points at the
+`.AppImage` file, so keep it where it is.
+
 **macOS** (install the compiler once with `xcode-select --install`). `make app` builds an
 unsigned `build/Eel.app`, so macOS will ask you to allow it the first time:
 
